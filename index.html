@@ -73,6 +73,17 @@ canvas#c{border:3px solid #0a0f24;box-shadow:0 0 0 2px #d6232b,0 10px 34px #000b
 .tag{color:var(--amb);letter-spacing:3px;font-size:14px;margin:0 0 4px 6px;text-shadow:0 0 8px #000;font-style:italic}
 #mp.show{background:linear-gradient(160deg,#0b1230f2,#050816f8);color:#dfe6f5}
 #mp .mbar b{font-family:'Racing Sans One',sans-serif;font-style:italic;letter-spacing:2px}
+#mb.split{width:min(96vw,1000px);display:grid;grid-template-columns:minmax(250px,.9fr) minmax(300px,1.1fr);gap:22px;align-items:start}
+#mb.split .lcol{max-height:78vh;overflow:auto;padding-right:6px}
+#mb .frame{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#0c1534,#050816);border:2px solid #aab4c866;border-left:6px solid var(--red);overflow:hidden;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+#mb .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#mb .phold{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#aab4c8aa;letter-spacing:3px;font-family:'Racing Sans One',sans-serif;font-size:22px}
+#mb .phold small{font-size:11px;letter-spacing:1px;font-family:'Rajdhani',sans-serif;opacity:.8;margin-top:6px}
+#mb .thumbs{display:flex;gap:6px;margin:8px 0;min-height:4px}
+#mb .thumbs img{width:64px;height:38px;object-fit:cover;border:1px solid #aab4c877;cursor:pointer}
+#mb .cap{font-family:'Racing Sans One',sans-serif;font-style:italic;font-size:20px;letter-spacing:1.5px;margin:8px 0 2px}
+#mb .cap2{opacity:.85;margin:0 0 10px}
+@media(max-width:760px){#mb.split{grid-template-columns:1fr}}
 </style>
 <script>
 const W=320,H=200,HY=84,IDLE=900,cv=document.getElementById('c'),g=cv.getContext('2d');
@@ -260,13 +271,13 @@ function car3Old(G,cx,by,s,i,yaw,al,C,br){
  G.globalAlpha=1}
 // ---------- Etat
 const K={};let ci=0,free=false,pos,sp,px,gear,rpm,stall,time,lapStart,lapN,running,rec,recAcc,ghost,lapT,mt='',mtt=0,bg=0,rc=[];
-let lv,sv,yaw,sl,spin,driftT,pf=[],gOpen=false,mOpen=true,offs=0,offT=0,wasOff=false,res=null,laps=0,lastLap=null,ghosts={},lw=[0,0,0,0],bz=0,bv=0,lastKb=0,fromMenu=false,ms='root',lbm=0,lbc=0,gone={},oilT=0,obs=false,bonus=0;const bk=()=>ci+'|'+mi;
+let lv,sv,yaw,sl,spin,driftT,pf=[],gOpen=false,mOpen=true,offs=0,offT=0,wasOff=false,res=null,laps=0,lastLap=null,ghosts={},lw=[0,0,0,0],bz=0,bv=0,lastKb=0,fromMenu=false,ms='root',lbm=0,lbc=0,gone={},oilT=0,obs=false,bonus=0,stallT=0;const bk=()=>ci+'|'+mi;
 const WP=[['Pneus',70],['Moteur',250],['Freins',90],['Embrayage',100]];
 const wr=()=>S.wear[ci]||(S.wear[ci]=[0,0,0,0]),wv=j=>(wr()[j]+lw[j])/100;
 const wearAdd=(j,v)=>{if(free)wr()[j]=Math.min(100,wr()[j]+v);else lw[j]+=v};
 const gauge=l=>[['#d83030',8],['#e0902a',13],['#38b848',18]].map((x,j)=>'<i style="display:inline-block;width:9px;height:'+x[1]+'px;margin-right:2px;vertical-align:bottom;background:'+(l>j?x[0]:'#444444')+'"></i>').join('');
 const msg=(t,s)=>{mt=t;mtt=s};
-function reset(){if(lk(ci))ci=S.unl[0];lw=[0,0,0,0];gone={};oilT=0;bonus=0;bz=bv=0;pos=sp=px=gear=lv=sv=yaw=driftT=offs=offT=laps=0;wasOff=false;res=null;lastLap=null;rpm=IDLE;stall=sl=spin=false;time=lapStart=lapN=0;running=false;rec=[];recAcc=0;ghost=free?null:(ghosts[bk()]||null);lapT=null;pf=[];msg(free?'MODE LIBRE':'COURSE : un tour, départ arrêté !',2.5);initBots()}
+function reset(){if(lk(ci))ci=S.unl[0];lw=[0,0,0,0];gone={};oilT=0;bonus=0;bz=bv=0;pos=sp=px=gear=lv=sv=yaw=driftT=offs=offT=laps=0;wasOff=false;res=null;lastLap=null;rpm=IDLE;stall=sl=spin=false;stallT=0;time=lapStart=lapN=0;running=false;rec=[];recAcc=0;ghost=free?null:(ghosts[bk()]||null);lapT=null;pf=[];msg(free?'MODE LIBRE':'COURSE : un tour, départ arrêté !',2.5);initBots()}
 function shift(d){const c=CARS[ci];if(!K.Shift){msg('EMBRAYEZ ! (Shift)',1);return}wearAdd(3,K.ArrowUp?.17:.055);
  gear=Math.max(0,Math.min(c.gr.length,gear+d));
  if(gear&&sp*29.8*c.gr[gear-1]*eff(c,up()).fd>c.red*1.12){sp*=.9;wearAdd(1,.7);msg('SURRÉGIME !',1)}}
@@ -297,20 +308,21 @@ function rm(){const bt=(on,a,t)=>'<button class="'+(on?'on':'')+'" '+a+'>'+t+'</
  if(ms=='root')h='<p class="tag">PRESS START · 16ビット レーシング</p><p>'+bt(0,'data-a="play"','▶ Jouer')+'</p><p>'+bt(0,'data-a="garage"','⚙ Garage')+'</p><p>'+bt(0,'data-a="lb"','★ Classements')+'</p><p>'+bt(0,'data-a="atelier"','⚒ Atelier custom')+'</p><p>'+bt(0,'data-a="snd"','🔊 Son moteur : '+(S.snd.on?'ON':'OFF'))+'</p><p>'+bt(0,'data-a="music"','♪ Musique <span class="wip">WIP</span>')+'</p><p>'+bt(0,'data-a="resume"','↩ Reprendre')+'</p>';
  else if(ms=='obs')h='<h2>OBSTACLES</h2><p>'+bt(!obs,'data-a="obs0"','Sans obstacles')+'</p><p>'+bt(obs,'data-a="obs1"','Avec obstacles : barils, flaques d’huile, carcasses (collision violente = voiture HS)')+'</p>'+bb;
  else if(ms=='mode')h='<h2>MODE</h2><p>'+bt(!free,'data-a="mode0"','Course : 1 tour, départ arrêté, note F→S, usure payée par tes gains')+'</p><p>'+bt(free,'data-a="mode1"','Libre : tours à volonté, usure à réparer au garage')+'</p>'+bb;
- else if(ms=='map')h='<h2>CIRCUIT</h2>'+MAPS.map((x,i)=>'<p>'+bt(i==mi,'data-a="map" data-i="'+i+'"',x.n)+'</p>').join('')+bb;
+ else if(ms=='map')h=mapScreen(bt,bb);else if(false)h='<h2>CIRCUIT</h2>'+MAPS.map((x,i)=>'<p>'+bt(i==mi,'data-a="map" data-i="'+i+'"',x.n)+'</p>').join('')+bb;
  else if(ms=='atelier')h=atelier(bt)+bb;
- else if(ms=='car')h='<h2>VOITURE</h2>'+(free?'':'<p style="opacity:.75">Course : chaque voiture se débloque avec un rang S sur la précédente (par ordre de puissance).</p>')+CARS.map((x,i)=>({x,i})).sort((a,b)=>a.x.hp-b.x.hp).map(({x,i})=>'<p>'+bt(i==ci,'data-a="car" data-i="'+i+'"'+(lk(i)?' disabled':''),x.n+' · '+x.hp+' ch · '+x.dr+((S.dmg[i]||0)>=100?' · HS':'')+(lk(i)?' · 🔒':''))+'</p>').join('')+bb;
+ else if(ms=='car')h=carScreen(bt,bb);else if(false)h='<h2>VOITURE</h2>'+(free?'':'<p style="opacity:.75">Course : chaque voiture se débloque avec un rang S sur la précédente (par ordre de puissance).</p>')+CARS.map((x,i)=>({x,i})).sort((a,b)=>a.x.hp-b.x.hp).map(({x,i})=>'<p>'+bt(i==ci,'data-a="car" data-i="'+i+'"'+(lk(i)?' disabled':''),x.n+' · '+x.hp+' ch · '+x.dr+((S.dmg[i]||0)>=100?' · HS':'')+(lk(i)?' · 🔒':''))+'</p>').join('')+bb;
  else{const L2=S.lb[lbc+'|'+lbm]||[],ov=Object.keys(S.best).filter(k=>k.split('|')[1]==lbm).map(k=>[S.best[k],CARS[+k.split('|')[0]].n]).sort((a,b)=>a[0]-b[0])[0];
   h='<h2>CLASSEMENTS</h2><div>'+MAPS.map((x,i)=>bt(i==lbm,'data-a="lbm" data-i="'+i+'"',x.n)).join(' ')+'</div><div style="margin-top:6px">'+CARS.map((x,i)=>bt(i==lbc,'data-a="lbc" data-i="'+i+'"',x.n)).join(' ')+'</div><p>Meilleur temps absolu sur ce circuit : <b>'+(ov?fmt(ov[0])+' ('+ov[1]+')':'—')+'</b></p>'+(L2.length?L2.map((e,i)=>'<div class="row"><span>'+(i+1)+'. '+fmt(e.t)+'</span><span>note '+e.g+'</span></div>').join(''):'<p>Aucun temps enregistré (mode course).</p>')+bb}
- mb.innerHTML=h;mn.classList.toggle('root',ms==='root')}
+ mb.innerHTML=h;mn.classList.toggle('root',ms==='root');mb.classList.toggle('split',ms==='car'||ms==='map');if(ms==='car'||ms==='map')pvLoad(ms==='car'?'car':'map')}
 mb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,i=+b.dataset.i;
  if(a==='play')ms='obs';else if(a==='obs0'||a==='obs1'){obs=a==='obs1';ms='mode'}else if(a==='garage'){fromMenu=true;tgm();tog();return}else if(a==='snd'){S.snd.on=!S.snd.on;save();audioInit()}else if(a==='atelier')ms='atelier';else if(a==='lb')ms='lb';else if(a==='music'){ms='music';mb.style.display='none';document.getElementById('mp').classList.add('show');return}else if(a==='resume'){tgm();return}
  else if(a==='back')ms=(ms=='obs'||ms=='lb'||ms=='atelier')?'root':ms=='mode'?'obs':ms=='map'?'mode':'map';
- else if(a==='mode0'||a==='mode1'){free=a==='mode1';ms='map'}
- else if(a==='map'){setMap(i);ms='car'}
+ else if(a==='mode0'||a==='mode1'){free=a==='mode1';ms='map';pvm=mi}
+ else if(a==='map'){setMap(i);ms='car';pvc=lk(ci)?S.unl[0]:ci}
  else if(a==='car'){ci=i;reset();ms='root';tgm();return}
  else if(a==='cp'){const t=b.dataset.t,pr=pcost(PT.findIndex(p=>p[0]===t),i);if(!S.parts[t].includes(i)&&S.unl.includes(i)&&S.cr>=pr){S.cr-=pr;S.parts[t].push(i)}if(S.parts[t].includes(i)){S.cust[t]=i;buildCustom();save()}}
  else if(a==='ccol'){S.cust.col=b.dataset.c;buildCustom();save()}
+ else if(a==='pcar')pvc=i;else if(a==='pmap')pvm=i;
  else if(a==='usec'){ci=6;reset();ms='root';tgm();return}
  else if(a==='lbm')lbm=i;else if(a==='lbc')lbc=i;
  rm()});
@@ -329,12 +341,12 @@ function step(dt){if((S.dmg[ci]||0)>=100){sp=Math.max(0,sp-25*dt);pos+=sp*dt;msg
  const c=CARS[ci],E=eff(c,up()),thr=K.ArrowUp?1:0,brk=K.ArrowDown?1:0,clu=!!K.Shift,hb=K[' ']?1:0,st=(K.ArrowRight?1:0)-(K.ArrowLeft?1:0);
  const ratio=gear?c.gr[gear-1]*E.fd:0,tgt=sp*29.8*ratio;let a=0,slip=false;spin=false;
  if(thr&&sp>.3)running=true;
- if(stall&&clu){stall=false;rpm=IDLE}
+ if(stall&&(clu||(stallT+=dt)>1.2)){stall=false;stallT=0;rpm=IDLE;fixGear(c);msg('MOTEUR RELANCÉ',1.2)}
  if(gear===0||clu||stall){
   if(stall)rpm=Math.max(0,rpm-3000*dt);else rpm=Math.max(IDLE,Math.min(c.red,rpm+(thr?5500:-3500)*dt));
  }else{
   rpm=Math.max(tgt,IDLE);
-  if(tgt<IDLE*.8){if(gear===1){slip=true;rpm=IDLE+thr*3500}else{stall=true;rpm=0;wearAdd(3,.55);msg('CALÉ ! Embrayage + rapport 1',2)}}
+  if(tgt<IDLE*.8){if(gear===1){slip=true;rpm=IDLE+thr*3500}else{stall=true;stallT=0;rpm=0;wearAdd(3,.55);msg('CALÉ ! Le moteur redémarre tout seul (ou appuie sur Shift)',2)}}
   if(!stall){
    const x=(rpm-c.pk)/(c.red*.55),tn=Math.max(.3+E.low,1-x*x);
    if(rpm<c.red)a=E.tq*(1-.4*wv(1))*(1-.3*wv(3))*(1-.25*(S.dmg[ci]||0)/100)*tn*thr*ratio/.32*.85/c.m*(slip?.6:1);
@@ -408,6 +420,32 @@ function ob2(t,x,y,s){const R=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(
 function drawObs(){const n=L/10,k0=Math.floor(pos/10);
  for(let k=k0+Math.ceil(VD/10);k>k0;k--){const o=oAt(((k%n)+n)%n);if(!o||gone[k])continue;const dz=k*10-pos;if(dz<4)continue;const r=VD/dz,y=Math.round(HY+r);if(y>=H||y<=HY)continue;ob2(o.t,rc[y]+o.x*r*1.45,y,r/60)}}
 // ===== Ponts, tunnels, ambiance nuit (côte) =====
+// ===== Menus voitures / circuits : liste à gauche, photos à droite (img/cars/<nom>-1..4.jpg, img/maps/<nom>-1..4.jpg) =====
+const SLC=['miata','supra','rs4','veyron','yaris','twingo','custom','modus','ram'],SLM=['castellet','sarthe','col','cote'],PHC={};
+let pvc=0,pvm=0;
+function fixGear(c){while(gear>1&&sp*29.8*c.gr[gear-1]*eff(c,up()).fd<IDLE*.8)gear--}
+const BTN=(on,a,t)=>'<button class="'+(on?'on':'')+'" '+a+'>'+t+'</button>';
+function carInfo(i){const c=CARS[i];return c.n+' · '+c.hp+' ch · '+c.dr+((S.dmg[i]||0)>=100?' · HS':'')+(lk(i)?' · 🔒 rang S requis avec la précédente':'')}
+function mapInfo(i){const m=MAPS[i],len=m.s.reduce((a,x)=>a+x[0],0),cv=m.s.filter(x=>Math.abs(x[1])>1).length,br=(m.f||[]).filter(f=>f[2]==1).length,tn=(m.f||[]).filter(f=>f[2]==2).length;
+ return m.n+' · '+len+' m · '+cv+' virages serrés'+(m.night?' · 🌙 nuit':'')+(br?' · '+br+' ponts':'')+(tn?' · '+tn+' tunnels':'')}
+function loadPh(dir,slug,cb){const key=dir+'/'+slug;if(PHC[key]){cb(PHC[key]);return}
+ if(typeof Image==='undefined'){cb([]);return}
+ const out=[],tot=4;let n=0;const fin=()=>{if(++n===tot){PHC[key]=out.filter(Boolean);cb(PHC[key])}};
+ for(let k=1;k<=tot;k++){const u='img/'+dir+'/'+slug+'-'+k+'.jpg',im=new Image();im.onload=()=>{out[k-1]=u;fin()};im.onerror=fin;im.src=u}}
+function pvBody(kind,i){const car=kind==='car',slug=(car?SLC:SLM)[i],pp=(car?carInfo(i):mapInfo(i)).split(' · '),c=CARS[i]||{};
+ return'<div class="frame"><div class="phold">PHOTO<small>img/'+(car?'cars':'maps')+'/'+slug+'-1.jpg</small></div><img id="phimg" alt=""></div><div class="thumbs" id="thm"></div>'+
+  '<p class="cap">'+pp[0]+'</p><p class="cap2">'+pp.slice(1).join(' · ')+(car?'<br>'+c.tq+' Nm · '+c.m+' kg':'')+'</p>'+
+  BTN(0,car?'data-a="car" data-i="'+i+'"'+(lk(i)?' disabled':''):'data-a="map" data-i="'+i+'"',car?'▶ Choisir cette voiture':'▶ Choisir ce circuit')}
+function pvLoad(kind){const el=document.getElementById('rcol');if(!el)return;const car=kind==='car',i=car?pvc:pvm,tag=kind+i;el.dataset.k=tag;
+ loadPh(car?'cars':'maps',(car?SLC:SLM)[i],urls=>{if(el.dataset.k!==tag||!urls.length)return;const im=document.getElementById('phimg');if(!im)return;im.src=urls[0];im.style.display='block';const ph=el.querySelector('.phold');if(ph)ph.style.display='none';document.getElementById('thm').innerHTML=urls.length>1?urls.map(u=>'<img src="'+u+'" data-u="'+u+'">').join(''):''})}
+function carScreen(bt,bb){const ord=CARS.map((x,i)=>({x,i})).sort((a,b)=>a.x.hp-b.x.hp);
+ return'<div class="lcol"><h2>VOITURE</h2>'+(free?'':'<p style="opacity:.75">Course : chaque voiture se débloque avec un rang S sur la précédente (par ordre de puissance).</p>')+ord.map(o=>'<p>'+bt(o.i==pvc,'data-a="pcar" data-i="'+o.i+'" data-pv="car:'+o.i+'"',(o.i==ci?'★ ':'')+o.x.n+(lk(o.i)?' 🔒':''))+'</p>').join('')+bb+'</div><div class="rcol" id="rcol">'+pvBody('car',pvc)+'</div>'}
+function mapScreen(bt,bb){return'<div class="lcol"><h2>CIRCUIT</h2>'+MAPS.map((m,i)=>'<p>'+bt(i==pvm,'data-a="pmap" data-i="'+i+'" data-pv="map:'+i+'"',(i==mi?'★ ':'')+m.n)+'</p>').join('')+bb+'</div><div class="rcol" id="rcol">'+pvBody('map',pvm)+'</div>'}
+mb.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||!b.dataset.pv)return;const q=b.dataset.pv.split(':'),k=q[0],n=+q[1];
+ if(k==='car'){if(pvc===n)return;pvc=n}else{if(pvm===n)return;pvm=n}
+ mb.querySelectorAll('[data-pv]').forEach(x=>x.classList.toggle('on',x.dataset.pv===b.dataset.pv));
+ const el=document.getElementById('rcol');if(el){el.innerHTML=pvBody(k,n);pvLoad(k)}});
+mb.addEventListener('click',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.u){const im=document.getElementById('phimg');if(im)im.src=t.dataset.u}});
 // ===== Sons moteur (WebAudio) : synthèse par ordres moteur, calibrée sur chaque architecture =====
 // o = amplitude par ordre moteur (1 = tour de vilebrequin), lo = grondement grave, tb = turbo (1 simple, 2 quadri), pop = pétarades, br = brillance
 const SND=[
